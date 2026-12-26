@@ -71,7 +71,7 @@ class Quaternion {
         }
         
         float getMagnitude() {
-            return sqrt(w*w + x*x + y*y + z*z);
+            return sqrtf(w*w + x*x + y*y + z*z);
         }
         
         void normalize() {
@@ -130,23 +130,25 @@ class VectorInt16 {
             // http://content.gpwiki.org/index.php/OpenGL:Tutorials:Using_Quaternions_to_represent_rotation
             // ^ or: http://webcache.googleusercontent.com/search?q=cache:xgJAp3bDNhQJ:content.gpwiki.org/index.php/OpenGL:Tutorials:Using_Quaternions_to_represent_rotation&hl=en&gl=us&strip=1
         
-            // P_out = q * P_in * conj(q)
-            // - P_out is the output vector
-            // - q is the orientation quaternion
-            // - P_in is the input vector (a*aReal)
-            // - conj(q) is the conjugate of the orientation quaternion (q=[w,x,y,z], q*=[w,-x,-y,-z])
-            Quaternion p(0, x, y, z);
+            // P_out = q * [0, x, y, z] * conj(q)
+            //       = |q|^2 * v + q.w * t + (q.xyz x t),  where t = 2 * (q.xyz x v)
+            // Exact algebraically for both unit and non-unit quaternions (40 FLOPs vs 56).
+            const float qw = q -> w;
+            const float qx = q -> x;
+            const float qy = q -> y;
+            const float qz = q -> z;
+            const float vx = x;
+            const float vy = y;
+            const float vz = z;
 
-            // quaternion multiplication: q * p, stored back in p
-            p = q -> getProduct(p);
+            const float q2 = qw * qw + qx * qx + qy * qy + qz * qz;
+            const float tx = 2.0f * (qy * vz - qz * vy);
+            const float ty = 2.0f * (qz * vx - qx * vz);
+            const float tz = 2.0f * (qx * vy - qy * vx);
 
-            // quaternion multiplication: p * conj(q), stored back in p
-            p = p.getProduct(q -> getConjugate());
-
-            // p quaternion is now [0, x', y', z']
-            x = p.x;
-            y = p.y;
-            z = p.z;
+            x = q2 * vx + qw * tx + (qy * tz - qz * ty);
+            y = q2 * vy + qw * ty + (qz * tx - qx * tz);
+            z = q2 * vz + qw * tz + (qx * ty - qy * tx);
         }
 
         VectorInt16 getRotated(Quaternion *q) {
@@ -175,7 +177,7 @@ class VectorFloat {
         }
 
         float getMagnitude() {
-            return sqrt(x*x + y*y + z*z);
+            return sqrtf(x*x + y*y + z*z);
         }
 
         void normalize() {
@@ -192,18 +194,24 @@ class VectorFloat {
         }
         
         void rotate(Quaternion *q) {
-            Quaternion p(0, x, y, z);
+            // P_out = q * [0, x, y, z] * conj(q)
+            //       = |q|^2 * v + q.w * t + (q.xyz x t),  where t = 2 * (q.xyz x v)
+            const float qw = q -> w;
+            const float qx = q -> x;
+            const float qy = q -> y;
+            const float qz = q -> z;
+            const float vx = x;
+            const float vy = y;
+            const float vz = z;
 
-            // quaternion multiplication: q * p, stored back in p
-            p = q -> getProduct(p);
+            const float q2 = qw * qw + qx * qx + qy * qy + qz * qz;
+            const float tx = 2.0f * (qy * vz - qz * vy);
+            const float ty = 2.0f * (qz * vx - qx * vz);
+            const float tz = 2.0f * (qx * vy - qy * vx);
 
-            // quaternion multiplication: p * conj(q), stored back in p
-            p = p.getProduct(q -> getConjugate());
-
-            // p quaternion is now [0, x', y', z']
-            x = p.x;
-            y = p.y;
-            z = p.z;
+            x = q2 * vx + qw * tx + (qy * tz - qz * ty);
+            y = q2 * vy + qw * ty + (qz * tx - qx * tz);
+            z = q2 * vz + qw * tz + (qx * ty - qy * tx);
         }
 
         VectorFloat getRotated(Quaternion *q) {
